@@ -13,5 +13,22 @@ the notes of the version's GitHub Release.
 ### Added
 
 - First version of the LaCrosse View integration, created from the Gladys JavaScript template.
+- LaCrosse View cloud account (email, password, optional location): every sensor is imported with
+  its temperature, humidity, barometric pressure, heat index, feels like, wind chill, wind speed and
+  direction, rain and water leak measurements, in the units chosen in the LaCrosse View app.
+- Configurable refresh interval and offline delay; stale readings are never published as new.
+- "Test the connection" button in the Configuration screen.
+- Scene triggers: sensor offline, sensor back online, cloud connection lost.
+- Scene action: refresh the LaCrosse sensors (one or all).
+- Dashboard widget: all sensors at a glance, or the detail of one sensor.
+- Documentation in English, French, German and Spanish, and a cover image.
+
+### Changed
+
+- `@gladysassistant/integration-sdk` checked at its latest version (0.16.1, already the template's).
+
+### Removed
+
+- The template's demo devices, Open-Meteo weather example, actions, scene entries and widget.
 
 [Unreleased]: https://github.com/prohand/gladys-lacrosse-view/commits/main

@@ -2,7 +2,7 @@
   "name": "gladys-lacrosse-view",
   "version": "1.0.0",
   "private": true,
-  "description": "Official starter template to build an external integration for Gladys Assistant with the JavaScript SDK.",
+  "description": "LaCrosse View weather sensors and stations in Gladys Assistant, via the cloud.",
   "type": "module",
   "main": "index.js",
   "scripts": {
