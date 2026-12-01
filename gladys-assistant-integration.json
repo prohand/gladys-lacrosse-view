@@ -4,176 +4,443 @@
   "name": "LaCrosse View",
   "description": {
     "en": "LaCrosse View weather sensors and stations via the cloud: temperature, humidity, pressure",
-    "fr": "Intégration LaCrosse View pour Gladys Assistant.",
-    "de": "LaCrosse View-Integration für Gladys Assistant.",
-    "es": "Integración de LaCrosse View para Gladys Assistant."
+    "fr": "Capteurs et stations météo LaCrosse View via le cloud : température, humidité, pression",
+    "de": "LaCrosse View Wettersensoren und -stationen über die Cloud: Temperatur, Feuchte, Luftdruck",
+    "es": "Sensores y estaciones meteorológicas LaCrosse View por la nube: temperatura, humedad, presión"
   },
   "version": "1.0.0",
   "docker_image": "ghcr.io/prohand/gladys-lacrosse-view:1.0.0",
   "gladys_version": ">=5.1.0",
   "cover_image": "https://raw.githubusercontent.com/prohand/gladys-lacrosse-view/main/cover.png",
   "categories": ["environment"],
-  "transports": ["local", "cloud"],
+  "transports": ["cloud"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "Your LaCrosse View account",
+        "fr": "Votre compte LaCrosse View",
+        "de": "Ihr LaCrosse View-Konto",
+        "es": "Su cuenta LaCrosse View"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "Use the email and password of the LaCrosse View mobile app. Your sensors must already show up in the app: Gladys reads them from the LaCrosse cloud.",
+        "fr": "Utilisez l’e-mail et le mot de passe de l’application mobile LaCrosse View. Vos capteurs doivent déjà apparaître dans l’application : Gladys les lit depuis le cloud LaCrosse.",
+        "de": "Verwenden Sie die E-Mail und das Passwort der LaCrosse View-App. Ihre Sensoren müssen bereits in der App erscheinen: Gladys liest sie aus der LaCrosse-Cloud.",
+        "es": "Utilice el correo y la contraseña de la aplicación LaCrosse View. Sus sensores deben aparecer ya en la aplicación: Gladys los lee desde la nube de LaCrosse."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://www.lacrossetechnology.com/pages/la-crosse-view",
+          "label": {
+            "en": "About LaCrosse View",
+            "fr": "À propos de LaCrosse View",
+            "de": "Über LaCrosse View",
+            "es": "Acerca de LaCrosse View"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "email",
+      "type": "string",
+      "label": {
+        "en": "Email",
+        "fr": "E-mail",
+        "de": "E-Mail",
+        "es": "Correo electrónico"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "description": {
+        "en": "Email of your LaCrosse View account.",
+        "fr": "E-mail de votre compte LaCrosse View.",
+        "de": "E-Mail Ihres LaCrosse View-Kontos.",
+        "es": "Correo de su cuenta LaCrosse View."
+      },
+      "placeholder": {
+        "en": "e.g. me@example.com",
+        "fr": "ex. moi@exemple.fr",
+        "de": "z. B. ich@beispiel.de",
+        "es": "p. ej. yo@ejemplo.es"
+      },
+      "required": true
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "key": "password",
+      "type": "secret",
+      "label": {
+        "en": "Password",
+        "fr": "Mot de passe",
+        "de": "Passwort",
+        "es": "Contraseña"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
+      "description": {
+        "en": "Password of your LaCrosse View account.",
+        "fr": "Mot de passe de votre compte LaCrosse View.",
+        "de": "Passwort Ihres LaCrosse View-Kontos.",
+        "es": "Contraseña de su cuenta LaCrosse View."
+      },
+      "required": true
     },
     {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
+      "key": "location",
+      "type": "string",
+      "label": {
+        "en": "Location",
+        "fr": "Emplacement",
+        "de": "Standort",
+        "es": "Ubicación"
+      },
+      "description": {
+        "en": "Name of the LaCrosse View location to import. Leave empty to import every location.",
+        "fr": "Nom de l’emplacement LaCrosse View à importer. Laissez vide pour importer tous les emplacements.",
+        "de": "Name des zu importierenden LaCrosse View-Standorts. Leer lassen, um alle Standorte zu importieren.",
+        "es": "Nombre de la ubicación LaCrosse View a importar. Déjelo vacío para importar todas."
+      },
+      "placeholder": {
+        "en": "e.g. Home",
+        "fr": "ex. Maison",
+        "de": "z. B. Zuhause",
+        "es": "p. ej. Casa"
+      },
       "required": false,
-      "default": "celsius",
-      "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
-      ]
+      "default": ""
     },
     {
       "key": "poll_frequency",
       "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "label": {
+        "en": "Refresh interval (s)",
+        "fr": "Intervalle de rafraîchissement (s)",
+        "de": "Aktualisierungsintervall (s)",
+        "es": "Intervalo de actualización (s)"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "How often each sensor is read from the cloud, in seconds (one minute minimum).",
+        "fr": "Fréquence de lecture de chaque capteur dans le cloud, en secondes (une minute minimum).",
+        "de": "Wie oft jeder Sensor aus der Cloud gelesen wird, in Sekunden (mindestens eine Minute).",
+        "es": "Frecuencia de lectura de cada sensor en la nube, en segundos (un minuto como mínimo)."
       },
       "required": false,
-      "default": 300,
+      "default": 120,
       "min": 60,
       "max": 3600
+    },
+    {
+      "key": "offline_minutes",
+      "type": "number",
+      "label": {
+        "en": "Offline after (min)",
+        "fr": "Hors ligne après (min)",
+        "de": "Offline nach (Min.)",
+        "es": "Sin conexión tras (min)"
+      },
+      "description": {
+        "en": "A sensor without a new reading for this many minutes is reported offline.",
+        "fr": "Un capteur sans nouvelle mesure depuis ce nombre de minutes est signalé hors ligne.",
+        "de": "Ein Sensor ohne neue Messung seit so vielen Minuten gilt als offline.",
+        "es": "Un sensor sin nueva lectura durante estos minutos se considera sin conexión."
+      },
+      "required": false,
+      "default": 60,
+      "min": 15,
+      "max": 1440
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
+      "timeout_seconds": 60
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "sensor_offline",
+      "label": {
+        "en": "LaCrosse sensor offline",
+        "fr": "Capteur LaCrosse hors ligne",
+        "de": "LaCrosse-Sensor offline",
+        "es": "Sensor LaCrosse sin conexión"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "A sensor sent no new reading for the configured time (battery, range...).",
+        "fr": "Un capteur n’a envoyé aucune nouvelle mesure pendant la durée configurée (pile, portée…).",
+        "de": "Ein Sensor hat in der eingestellten Zeit keine neue Messung gesendet (Batterie, Reichweite…).",
+        "es": "Un sensor no ha enviado ninguna lectura nueva en el tiempo configurado (pila, alcance…)."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
+          "label": {
+            "en": "Sensor",
+            "fr": "Capteur",
+            "de": "Sensor",
+            "es": "Sensor"
+          },
+          "description": {
+            "en": "Leave empty for any sensor.",
+            "fr": "Laissez vide pour n’importe quel capteur.",
+            "de": "Leer lassen für jeden Sensor.",
+            "es": "Déjelo vacío para cualquier sensor."
+          },
+          "required": false
+        }
+      ],
+      "variables": [
+        {
+          "key": "sensor_name",
+          "type": "string",
+          "label": {
+            "en": "Sensor name",
+            "fr": "Nom du capteur",
+            "de": "Sensorname",
+            "es": "Nombre del sensor"
+          }
         },
         {
-          "key": "target",
+          "key": "minutes_without_reading",
+          "type": "number",
+          "label": {
+            "en": "Minutes without reading",
+            "fr": "Minutes sans mesure",
+            "de": "Minuten ohne Messung",
+            "es": "Minutos sin lectura"
+          }
+        }
+      ]
+    },
+    {
+      "key": "sensor_online",
+      "label": {
+        "en": "LaCrosse sensor back online",
+        "fr": "Capteur LaCrosse de retour en ligne",
+        "de": "LaCrosse-Sensor wieder online",
+        "es": "Sensor LaCrosse de nuevo en línea"
+      },
+      "description": {
+        "en": "An offline sensor sends readings again.",
+        "fr": "Un capteur hors ligne envoie de nouveau des mesures.",
+        "de": "Ein Offline-Sensor sendet wieder Messungen.",
+        "es": "Un sensor sin conexión vuelve a enviar lecturas."
+      },
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Sensor",
+            "fr": "Capteur",
+            "de": "Sensor",
+            "es": "Sensor"
+          },
+          "description": {
+            "en": "Leave empty for any sensor.",
+            "fr": "Laissez vide pour n’importe quel capteur.",
+            "de": "Leer lassen für jeden Sensor.",
+            "es": "Déjelo vacío para cualquier sensor."
+          },
+          "required": false
+        }
+      ],
+      "variables": [
+        {
+          "key": "sensor_name",
+          "type": "string",
+          "label": {
+            "en": "Sensor name",
+            "fr": "Nom du capteur",
+            "de": "Sensorname",
+            "es": "Nombre del sensor"
+          }
+        }
+      ]
+    },
+    {
+      "key": "cloud_connection_lost",
+      "label": {
+        "en": "LaCrosse View cloud connection lost",
+        "fr": "Connexion au cloud LaCrosse View perdue",
+        "de": "Verbindung zur LaCrosse View-Cloud verloren",
+        "es": "Conexión con la nube LaCrosse View perdida"
+      },
+      "description": {
+        "en": "The integration can no longer read the account: password changed or cloud unreachable.",
+        "fr": "L’intégration ne peut plus lire le compte : mot de passe changé ou cloud injoignable.",
+        "de": "Die Integration kann das Konto nicht mehr lesen: Passwort geändert oder Cloud nicht erreichbar.",
+        "es": "La integración ya no puede leer la cuenta: contraseña cambiada o nube inaccesible."
+      },
+      "fields": [
+        {
+          "key": "reason",
           "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "label": {
+            "en": "Reason",
+            "fr": "Raison",
+            "de": "Grund",
+            "es": "Motivo"
+          },
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "auth",
+              "label": {
+                "en": "Login refused",
+                "fr": "Connexion refusée",
+                "de": "Anmeldung abgelehnt",
+                "es": "Inicio de sesión rechazado"
+              }
+            },
+            {
+              "value": "unreachable",
+              "label": {
+                "en": "Cloud unreachable",
+                "fr": "Cloud injoignable",
+                "de": "Cloud nicht erreichbar",
+                "es": "Nube inaccesible"
+              }
+            }
           ]
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "reason",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Reason",
+            "fr": "Raison",
+            "de": "Grund",
+            "es": "Motivo"
+          }
+        },
+        {
+          "key": "message",
+          "type": "string",
+          "label": {
+            "en": "Error message",
+            "fr": "Message d’erreur",
+            "de": "Fehlermeldung",
+            "es": "Mensaje de error"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "refresh_sensors",
+      "label": {
+        "en": "Refresh LaCrosse sensors",
+        "fr": "Actualiser les capteurs LaCrosse",
+        "de": "LaCrosse-Sensoren aktualisieren",
+        "es": "Actualizar los sensores LaCrosse"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Read one sensor, or all of them, from the cloud now.",
+        "fr": "Lit maintenant un capteur, ou tous, depuis le cloud.",
+        "de": "Liest jetzt einen Sensor oder alle aus der Cloud.",
+        "es": "Lee ahora un sensor, o todos, desde la nube."
+      },
+      "timeout_seconds": 60,
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
+          "label": {
+            "en": "Sensor",
+            "fr": "Capteur",
+            "de": "Sensor",
+            "es": "Sensor"
+          },
+          "description": {
+            "en": "Leave empty to read every sensor.",
+            "fr": "Laissez vide pour lire tous les capteurs.",
+            "de": "Leer lassen, um alle Sensoren zu lesen.",
+            "es": "Déjelo vacío para leer todos los sensores."
+          },
+          "required": false
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "sensors_read",
+          "type": "number",
+          "label": {
+            "en": "Sensors read",
+            "fr": "Capteurs lus",
+            "de": "Gelesene Sensoren",
+            "es": "Sensores leídos"
+          }
+        },
+        {
+          "key": "sensors_online",
+          "type": "number",
+          "label": {
+            "en": "Sensors online",
+            "fr": "Capteurs en ligne",
+            "de": "Sensoren online",
+            "es": "Sensores en línea"
+          }
+        },
+        {
+          "key": "sensors_offline",
+          "type": "number",
+          "label": {
+            "en": "Sensors offline",
+            "fr": "Capteurs hors ligne",
+            "de": "Sensoren offline",
+            "es": "Sensores sin conexión"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "lacrosse_sensors",
+      "label": {
+        "en": "LaCrosse View sensors",
+        "fr": "Capteurs LaCrosse View",
+        "de": "LaCrosse View-Sensoren",
+        "es": "Sensores LaCrosse View"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Latest readings and state of your sensors, or the detail of one of them.",
+        "fr": "Dernières mesures et état de vos capteurs, ou le détail de l’un d’eux.",
+        "de": "Letzte Messwerte und Status Ihrer Sensoren oder die Details eines Sensors.",
+        "es": "Últimas lecturas y estado de sus sensores, o el detalle de uno de ellos."
+      },
+      "icon": "thermometer",
+      "settings": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Sensor",
+            "fr": "Capteur",
+            "de": "Sensor",
+            "es": "Sensor"
+          },
+          "description": {
+            "en": "Leave empty to list every sensor.",
+            "fr": "Laissez vide pour lister tous les capteurs.",
+            "de": "Leer lassen, um alle Sensoren aufzulisten.",
+            "es": "Déjelo vacío para listar todos los sensores."
+          },
+          "required": false
+        }
+      ],
+      "action_timeout_seconds": 60
     }
   ]
 }

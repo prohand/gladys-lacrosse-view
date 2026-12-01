@@ -1,166 +1,249 @@
 // -----------------------------------------------------------------------------
-// Dashboard widgets (SDK v0.14+, Gladys 5.1+).
+// Dashboard widget (manifest `widgets`, SDK v0.14+, Gladys 5.1+).
 //
-// A widget puts the integration's own data on the Gladys dashboard without a
-// dedicated core widget. The manifest `widgets` field declares its identity
-// (key, label, icon, optional per-instance `settings`); at runtime the
-// integration returns a DECLARATIVE content — `text`, `value`, `gauge`,
-// `status`, `chart`, `card-list`, `image`, `button` — that the core renders
-// with its own theme, dark mode and translations. No HTML, no CSS.
+// `lacrosse_sensors` shows the LaCrosse View sensors at a glance:
+//   - without a chosen sensor: one status row per sensor (temperature and
+//     humidity, or "offline");
+//   - with a chosen sensor (widget setting `device`): live tiles of its
+//     measurements, its state and the age of its last reading.
+// A "Refresh" button reads the sensors now.
 //
-// Each entry of WIDGETS is keyed by the widget `key` and exposes:
-//   - get(gladys, { settings, language, units, config }): the content,
-//     registered by index.js with `gladys.onWidgetGet(key, ...)`;
-//   - action(gladys, { actionKey, params, settings, config }) (optional): a
-//     tapped `button` carrying an `action`, registered with
-//     `gladys.onWidgetAction`.
-//
-// Check your contents in the tests with `validateWidgetContent` (exported by
-// the SDK, see test/widgets.test.js), or run with DEBUG=gladys-integration-sdk
-// to have the SDK log every violation of the vocabulary and the budget.
+// Contents are checked in the tests with the SDK's `validateWidgetContent`.
 // -----------------------------------------------------------------------------
 
 import {
   createLogger,
   DEVICE_FEATURE_CATEGORIES,
-  DEVICE_TRANSPORTS,
+  DEVICE_FEATURE_UNITS,
   WIDGET_COLORS,
 } from '@gladysassistant/integration-sdk';
-import { identifyDevice } from './devices/index.js';
-import { weatherStation } from './devices/weatherStation.js';
-import { plug } from './devices/plug.js';
-import { light } from './devices/light.js';
+import { MESSAGES } from './service.js';
 
 const logger = createLogger({ name: 'widgets' });
 
-// Widget key, as declared in the manifest `widgets` field.
-export const DEMO_STATUS_WIDGET = 'demo_status';
+// Widget key, as declared in the manifest `widgets` field (forever).
+export const SENSORS_WIDGET = 'lacrosse_sensors';
 
-// Keys of the `button` actions the demo_status content declares.
-const DEMO_STATUS_ACTIONS = { IDENTIFY_LIGHT: 'identify_light' };
+// Keys of the `button` actions the content declares.
+const WIDGET_ACTIONS = { REFRESH: 'refresh' };
 
-// How the plug transport reads in the status list.
-const TRANSPORT_STATUS = {
-  [DEVICE_TRANSPORTS.LOCAL]: { value: { en: 'Local', fr: 'Locale' }, color: WIDGET_COLORS.SUCCESS },
-  [DEVICE_TRANSPORTS.CLOUD]: { value: { en: 'Cloud', fr: 'Cloud' }, color: WIDGET_COLORS.INFO },
-  [DEVICE_TRANSPORTS.UNREACHABLE]: {
-    value: { en: 'Unreachable', fr: 'Injoignable' },
-    color: WIDGET_COLORS.DANGER,
+const MAX_STATUS_ITEMS = 10;
+const MAX_TILES = 6;
+
+const TEXT = {
+  online: { en: 'Online', fr: 'En ligne', de: 'Online', es: 'En línea' },
+  offline: { en: 'Offline', fr: 'Hors ligne', de: 'Offline', es: 'Sin conexión' },
+  wet: { en: 'Water detected', fr: 'Eau détectée', de: 'Wasser erkannt', es: 'Agua detectada' },
+  dry: { en: 'Dry', fr: 'Sec', de: 'Trocken', es: 'Seco' },
+  noData: { en: 'No data', fr: 'Pas de donnée', de: 'Keine Daten', es: 'Sin datos' },
+  state: { en: 'State', fr: 'État', de: 'Status', es: 'Estado' },
+  lastReading: {
+    en: 'Last reading',
+    fr: 'Dernière mesure',
+    de: 'Letzte Messung',
+    es: 'Última lectura',
+  },
+  model: { en: 'Model', fr: 'Modèle', de: 'Modell', es: 'Modelo' },
+  location: { en: 'Location', fr: 'Emplacement', de: 'Standort', es: 'Ubicación' },
+  refresh: { en: 'Refresh', fr: 'Actualiser', de: 'Aktualisieren', es: 'Actualizar' },
+  noSensor: {
+    en: 'No LaCrosse View sensor found on the account.',
+    fr: 'Aucun capteur LaCrosse View trouvé sur le compte.',
+    de: 'Kein LaCrosse View-Sensor im Konto gefunden.',
+    es: 'No se encontró ningún sensor LaCrosse View en la cuenta.',
+  },
+  unknownSensor: {
+    en: 'This sensor is no longer on the LaCrosse View account.',
+    fr: 'Ce capteur n’est plus sur le compte LaCrosse View.',
+    de: 'Dieser Sensor ist nicht mehr im LaCrosse View-Konto.',
+    es: 'Este sensor ya no está en la cuenta LaCrosse View.',
   },
 };
 
-// A live tile references a feature by its external_id: read it from the
-// discovery payload itself, so the widget and the device never disagree.
-function featureExternalId(gladys, config, blueprint, category) {
-  const device = blueprint.buildDevice(gladys, config);
-  return device.features.find((feature) => feature.category === category).external_id;
-}
+const truncate = (text, max) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
-function plugConnectionStatus(gladys, config) {
-  const { transport, degraded } = plug.transport(gladys, config);
-  const { value, color } = TRANSPORT_STATUS[transport];
-  if (degraded) {
+/** "5 min ago", in the four languages. */
+export function ageText(lastReading, now) {
+  if (lastReading === null || lastReading === undefined) {
+    return TEXT.noData;
+  }
+  const minutes = Math.max(0, Math.round((now - lastReading) / 60_000));
+  if (minutes >= 120) {
+    const hours = Math.round(minutes / 60);
     return {
-      value: { en: `${value.en} (degraded mode)`, fr: `${value.fr} (mode dégradé)` },
-      color: WIDGET_COLORS.WARNING,
+      en: `${hours} h ago`,
+      fr: `il y a ${hours} h`,
+      de: `vor ${hours} Std.`,
+      es: `hace ${hours} h`,
     };
   }
-  return { value, color };
+  return {
+    en: `${minutes} min ago`,
+    fr: `il y a ${minutes} min`,
+    de: `vor ${minutes} Min.`,
+    es: `hace ${minutes} min`,
+  };
+}
+
+/** "21.4 °C · 55 %": the main readings of a sensor, or null. */
+export function summary(sensor) {
+  const parts = [];
+  if (Number.isFinite(sensor.temperature)) {
+    const symbol = sensor.temperatureUnit === DEVICE_FEATURE_UNITS.FAHRENHEIT ? '°F' : '°C';
+    parts.push(`${sensor.temperature.toFixed(1)} ${symbol}`);
+  }
+  if (Number.isFinite(sensor.humidity)) {
+    parts.push(`${Math.round(sensor.humidity)} %`);
+  }
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+function refreshButton() {
+  return {
+    type: 'button',
+    label: TEXT.refresh,
+    icon: 'refresh-cw',
+    style: 'secondary',
+    action: { key: WIDGET_ACTIONS.REFRESH },
+  };
+}
+
+function overview(sensors) {
+  if (sensors.length === 0) {
+    return [{ type: 'text', text: TEXT.noSensor }, refreshButton()];
+  }
+  return [
+    {
+      type: 'status',
+      items: sensors.slice(0, MAX_STATUS_ITEMS).map((sensor) => {
+        if (!sensor.online) {
+          return {
+            label: truncate(sensor.name, 40),
+            icon: 'thermometer',
+            value: TEXT.offline,
+            color: WIDGET_COLORS.DANGER,
+          };
+        }
+        if (sensor.leak !== undefined && sensor.temperature === undefined) {
+          return {
+            label: truncate(sensor.name, 40),
+            icon: 'droplet',
+            value: sensor.leak === 1 ? TEXT.wet : TEXT.dry,
+            color: sensor.leak === 1 ? WIDGET_COLORS.WARNING : WIDGET_COLORS.SUCCESS,
+          };
+        }
+        return {
+          label: truncate(sensor.name, 40),
+          icon: 'thermometer',
+          value: summary(sensor) ?? TEXT.online,
+          color: WIDGET_COLORS.SUCCESS,
+        };
+      }),
+    },
+    refreshButton(),
+  ];
+}
+
+// Feather icon of a tile, per feature category.
+const ICONS = {
+  [DEVICE_FEATURE_CATEGORIES.TEMPERATURE_SENSOR]: 'thermometer',
+  [DEVICE_FEATURE_CATEGORIES.HUMIDITY_SENSOR]: 'droplet',
+  [DEVICE_FEATURE_CATEGORIES.PRESSURE_SENSOR]: 'activity',
+  [DEVICE_FEATURE_CATEGORIES.SPEED_SENSOR]: 'wind',
+  [DEVICE_FEATURE_CATEGORIES.ANGLE_SENSOR]: 'navigation',
+  [DEVICE_FEATURE_CATEGORIES.PRECIPITATION_SENSOR]: 'cloud-rain',
+  [DEVICE_FEATURE_CATEGORIES.LEAK_SENSOR]: 'alert-triangle',
+};
+
+function sensorDetail(sensor, now) {
+  // Live tiles: they follow the published states, no refresh needed.
+  const tiles = sensor.device.features
+    .filter((feature) => feature.category !== DEVICE_FEATURE_CATEGORIES.TEXT)
+    .slice(0, MAX_TILES)
+    .map((feature) => ({
+      type: 'value',
+      label: truncate(feature.name, 24),
+      icon: ICONS[feature.category] ?? 'activity',
+      device_feature: feature.external_id,
+    }));
+  const items = [
+    {
+      label: TEXT.state,
+      icon: 'wifi',
+      value: sensor.online ? TEXT.online : TEXT.offline,
+      color: sensor.online ? WIDGET_COLORS.SUCCESS : WIDGET_COLORS.DANGER,
+    },
+    {
+      label: TEXT.lastReading,
+      icon: 'clock',
+      value: ageText(sensor.lastReading, now),
+      color: WIDGET_COLORS.NEUTRAL,
+    },
+  ];
+  if (sensor.model) {
+    items.push({
+      label: TEXT.model,
+      icon: 'cpu',
+      value: truncate(sensor.model, 40),
+      color: WIDGET_COLORS.NEUTRAL,
+    });
+  }
+  if (sensor.location) {
+    items.push({
+      label: TEXT.location,
+      icon: 'map-pin',
+      value: truncate(sensor.location, 40),
+      color: WIDGET_COLORS.NEUTRAL,
+    });
+  }
+  return [...tiles, { type: 'status', items }, refreshButton()];
 }
 
 export const WIDGETS = {
-  [DEMO_STATUS_WIDGET]: {
-    // `settings` holds the per-instance values of the declared `settings`
-    // (none here); `language` and `units` are those of the user viewing the
-    // dashboard, for the values you format yourself. Multi-language objects
-    // (`{ en, fr }`) are picked by the core, like everywhere else.
-    async get(gladys, { config }) {
-      logger.debug(`onWidgetGet <- ${DEMO_STATUS_WIDGET}`);
-      return {
-        // Reload policy: the computed parts below only change with the
-        // config, and index.js nudges the widget on every (re)connection and
-        // config update (see refreshWidgets) — the TTL is just a safety net.
-        ttl_seconds: 300,
-        components: [
-          // Device-bound tiles: LIVE, they follow the published states over
-          // the core's real-time path. No TTL, no nudge involved.
-          {
-            type: 'value',
-            label: { en: 'Temperature', fr: 'Température' },
-            icon: 'thermometer',
-            device_feature: featureExternalId(
-              gladys,
-              config,
-              weatherStation,
-              DEVICE_FEATURE_CATEGORIES.TEMPERATURE_SENSOR,
-            ),
-          },
-          {
-            type: 'value',
-            label: { en: 'Office plug', fr: 'Prise du bureau' },
-            icon: 'zap',
-            device_feature: featureExternalId(
-              gladys,
-              config,
-              plug,
-              DEVICE_FEATURE_CATEGORIES.ENERGY_SENSOR,
-            ),
-          },
-          // Computed rows: what the integration knows that no device feature
-          // carries. Served from the core cache until the TTL or a nudge.
-          {
-            type: 'status',
-            items: [
-              {
-                label: { en: 'Plug connection', fr: 'Connexion de la prise' },
-                icon: 'wifi',
-                ...plugConnectionStatus(gladys, config),
-              },
-              {
-                label: { en: 'Observed location', fr: 'Position observée' },
-                icon: 'map-pin',
-                value: `${config.latitude.toFixed(2)}, ${config.longitude.toFixed(2)}`,
-                color: WIDGET_COLORS.NEUTRAL,
-              },
-            ],
-          },
-          // `params` are declared HERE and sent back as-is: the handler never
-          // receives user input (a dashboard can hang on a public wall).
-          {
-            type: 'button',
-            label: { en: 'Identify the light', fr: 'Identifier la lampe' },
-            icon: 'eye',
-            style: 'secondary',
-            action: {
-              key: DEMO_STATUS_ACTIONS.IDENTIFY_LIGHT,
-              params: { device: light.deviceExternalId(gladys) },
-            },
-          },
-        ],
-      };
+  [SENSORS_WIDGET]: {
+    async get(service, { settings = {} } = {}) {
+      logger.debug(`onWidgetGet <- ${SENSORS_WIDGET}`);
+      if (!service.configured) {
+        return { ttl_seconds: 300, components: [{ type: 'text', text: MESSAGES.notConfigured }] };
+      }
+      await service.ensureLoaded();
+      const sensors = service.snapshot();
+      let components;
+      if (settings.device) {
+        const sensor = sensors.find((s) => s.externalId === settings.device);
+        components = sensor
+          ? sensorDetail(sensor, service.now())
+          : [{ type: 'text', text: TEXT.unknownSensor }];
+      } else {
+        components = overview(sensors);
+      }
+      // The values move with the polls (the service nudges the widget on
+      // every online/offline change); the TTL refreshes the "x min ago" text.
+      return { ttl_seconds: 120, components };
     },
 
-    // Resolve an optional toast (string or multi-language object, ≤ 200
-    // characters). After a successful action the core drops the cached
-    // content and every open dashboard refetches it: no nudge needed.
-    async action(gladys, { actionKey, params, config }) {
-      logger.info(`onWidgetAction <- ${DEMO_STATUS_WIDGET}.${actionKey}`);
-      if (actionKey === DEMO_STATUS_ACTIONS.IDENTIFY_LIGHT) {
-        return identifyDevice(gladys, params.device, config);
+    // A tapped button: resolve a toast (≤ 200 characters).
+    async action(service, { actionKey, settings = {} }) {
+      logger.info(`onWidgetAction <- ${SENSORS_WIDGET}.${actionKey}`);
+      if (actionKey !== WIDGET_ACTIONS.REFRESH) {
+        throw new Error(`Unknown widget action: ${actionKey}`);
       }
-      // Throwing acks the action as failed: the message reaches the user.
-      throw new Error(`Unknown widget action: ${actionKey}`);
+      const { sensors_read: read, sensors_offline: offline } = await service.refresh(
+        settings.device || undefined,
+      );
+      return {
+        en: `${read} sensor(s) read, ${offline} offline.`,
+        fr: `${read} capteur(s) lu(s), ${offline} hors ligne.`,
+        de: `${read} Sensor(en) gelesen, ${offline} offline.`,
+        es: `${read} sensor(es) leído(s), ${offline} sin conexión.`,
+      };
     },
   },
 };
 
 /**
- * Freshness nudge: ask the core to re-pull every widget NOW instead of
- * waiting for the content TTL. Call it when you KNOW a computed content
- * changed (here: the config, which drives the plug transport and the observed
- * location) — and after every (re)connection, since the nudges are
- * fire-and-forget: rate-limited core-side to 1 per 10 s per widget, dropped
- * silently while disconnected.
+ * Freshness nudge: ask the core to re-pull every widget now. Fire-and-forget,
+ * rate-limited core-side, dropped while disconnected.
  */
 export function refreshWidgets(gladys) {
   for (const key of Object.keys(WIDGETS)) {
